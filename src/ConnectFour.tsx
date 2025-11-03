@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import './ConnectFour.css';
 
 type Player = 'player_1' | 'player_2';
@@ -14,9 +14,17 @@ export default function ConnectFour() {
   const [current, setCurrent] = useState<Player>('player_1');
   const [selectedCol, setSelectedCol] = useState(0);
   const [status, setStatus] = useState<'waiting' | 'pending' | 'win' | 'draw'>('waiting');
-  const [winner, setWinner] = useState<Player | null>(null);
+  const [winner, setWinner] = useState<{ who: Player; positions: [number, number][] } | null>(null);
   const [fallingSet, setFallingSet] = useState<Record<string, true>>({});
   const [showMenu, setShowMenu] = useState(false);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (containerRef.current) {
+      containerRef.current.focus();
+    }
+  }, [status, showMenu]);
 
   const startGame = () => {
     setStatus('pending');
@@ -34,11 +42,16 @@ export default function ConnectFour() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Esc') setShowMenu(!showMenu);
     if (showMenu) return;
-    if (e.key === 'ArrowLeft') setSelectedCol((c) => (c > 0 ? c - 1 : c));
-    if (e.key === 'ArrowRight') setSelectedCol((c) => (c < COLS - 1 ? c + 1 : c));
-    if (e.key === 'Enter' && status === 'pending') dropDisc(selectedCol);
+    if (status !== 'pending') return;
+
+    if (e.key === 'ArrowLeft') {
+      setSelectedCol((c) => (c > 0 ? c - 1 : c));
+    } else if (e.key === 'ArrowRight') {
+      setSelectedCol((c) => (c < COLS - 1 ? c + 1 : c));
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      dropDisc(selectedCol);
+    }
   };
 
   const dropDisc = (col: number) => {
@@ -73,23 +86,27 @@ export default function ConnectFour() {
       [1, 1],
       [1, -1],
     ];
+
     for (let [dr, dc] of directions) {
-      let count = 1;
+      let positions: [number, number][] = [[row, col]];
+
       for (let dir of [-1, 1]) {
         let r = row + dr * dir;
         let c = col + dc * dir;
         while (r >= 0 && r < ROWS && c >= 0 && c < COLS && board[r][c] === player) {
-          count++;
+          positions.push([r, c]);
           r += dr * dir;
           c += dc * dir;
         }
       }
-      if (count >= 4) {
+
+      if (positions.length >= 4) {
         setStatus('win');
-        setWinner(player);
+        setWinner({ who: player, positions });
         return;
       }
     }
+
     if (board.every((r) => r.every((cell) => cell))) {
       setStatus('draw');
     }
@@ -123,34 +140,35 @@ export default function ConnectFour() {
         .flatMap((row, r) => row.map((cell, c) => (cell === 'player_2' ? [r, c] : null)))
         .filter(Boolean),
       board_state: status,
-      ...(winner ? { winner: { who: winner } } : {}),
+      ...(winner ? { winner } : {}),
     };
     localStorage.setItem('connect_four_state', JSON.stringify(state));
   }, [board, status, winner]);
 
   return (
-    <div className="cf-container" onKeyDown={handleKeyDown} tabIndex={0}>
+    <div
+      className="cf-container"
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
+      ref={containerRef}
+    >
       <h1 className={`cf-status ${current} ${status}`}>
         {status === 'waiting' && 'Press Play'}
         {status === 'pending' && `${current === 'player_1' ? 'Player 1' : 'Player 2'}'s turn`}
-        {status === 'win' && `${winner === 'player_1' ? 'Player 1' : 'Player 2'} wins!`}
+        {status === 'win' && `${winner?.who === 'player_1' ? 'Player 1' : 'Player 2'} wins!`}
         {status === 'draw' && 'Draw!'}
       </h1>
 
       <div className="cf-topbar">
         <button className="cf-btn" onClick={restartGame}>
-          <img alt="restart" src="/icons/restart.svg"/>
+          <img alt="restart" src="/icons/restart.svg" />
         </button>
         <button className="cf-btn" onClick={() => setShowMenu(true)}>
-          <img alt="settings" src="/icons/settings.svg"/>
+          <img alt="settings" src="/icons/settings.svg" />
         </button>
       </div>
 
-      {status === 'waiting' ? (
-        <button className="cf-play-btn" onClick={startGame}>
-          Play
-        </button>
-      ) : (
+      {status === 'pending' || status === 'win' ? (
         <div className={`cf-playground ${showMenu ? 'blurred' : ''}`}>
           <div className="cf-ghost-row">
             {Array.from({ length: COLS }).map((_, cIdx) => (
@@ -170,12 +188,15 @@ export default function ConnectFour() {
                 {row.map((cell, cIdx) => {
                   const key = `${rIdx}-${cIdx}`;
                   const isFalling = Boolean(fallingSet[key]);
+                  const isWinning =
+                    winner?.positions.some(([r, c]) => r === rIdx && c === cIdx) ?? false;
                   return (
                     <div key={cIdx} className="cf-cell">
                       {cell && (
                         <div
                           id={`cell-${rIdx}-${cIdx}`}
-                          className={`disc ${cell} ${isFalling ? 'falling' : ''}`}
+                          className={`disc ${cell} ${isFalling ? 'falling' : ''}
+                            ${isWinning ? 'winning' : ''}`}
                         />
                       )}
                       {!cell && <div className="cf-dot"></div>}
@@ -184,8 +205,41 @@ export default function ConnectFour() {
                 })}
               </div>
             ))}
+
+            {winner && (
+              <svg className="cf-win-line">
+                {(() => {
+                  const [start, end] = [
+                    winner.positions[0],
+                    winner.positions[winner.positions.length - 1],
+                  ];
+                  const cellW = 100 / COLS;
+                  const cellH = 100 / ROWS;
+
+                  // вычисляем координаты центра первой и последней фишки
+                  const x1 = (start[1] + 0.5) * cellW;
+                  const y1 = (start[0] + 0.5) * cellH;
+                  const x2 = (end[1] + 0.5) * cellW;
+                  const y2 = (end[0] + 0.5) * cellH;
+
+                  return (
+                    <line
+                      x1={`${x1}%`}
+                      y1={`${y1}%`}
+                      x2={`${x2}%`}
+                      y2={`${y2}%`}
+                      className="cf-win-stroke"
+                    />
+                  );
+                })()}
+              </svg>
+            )}
           </div>
         </div>
+      ) : (
+        <button className="cf-play-btn" onClick={startGame}>
+          Play
+        </button>
       )}
 
       {showMenu && (
