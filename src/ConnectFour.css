@@ -1,0 +1,155 @@
+.cf-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 5vh;
+  padding-bottom: 5vh;
+  height: 90vh;
+  background-color: #333333;
+  color: white;
+  font-family: sans-serif;
+  position: relative;
+}
+.cf-status {
+  font-size: 2rem;
+  text-align: center;
+}
+.cf-status.player_1,
+.disc.player_1 {
+  color: #007bff;
+}
+.cf-status.player_2,
+.disc.player_2 {
+  color: #ff4b4b;
+}
+.cf-status.win {
+  color: #00ff88;
+}
+.cf-status.draw {
+  color: #555;
+}
+.cf-status.waiting {
+  color: #ffffff;
+}
+.cf-topbar {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  gap: 10px;
+}
+.cf-btn {
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  width: 50px;
+  height: 50px;
+}
+.cf-ghost-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  width: 40vw;
+  aspect-ratio: 7 / 1;
+  margin-bottom: 5px;
+  justify-items: center;
+  align-items: center;
+  pointer-events: none;
+  position: relative;
+}
+.cf-ghost-cell {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: auto;
+}
+.cf-ghost-cell .disc {
+  width: 80%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  opacity: 0.8;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+.cf-playground {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.cf-board {
+  position: relative;
+  width: 40vw;
+  aspect-ratio: 7 / 6;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-left: 20px solid white;
+  border-right: 20px solid white;
+  border-bottom: 20px solid white;
+  box-sizing: content-box;
+  background: transparent;
+  user-select: none;
+}
+.cf-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  flex: 1;
+}
+.cf-cell {
+  background: transparent;
+  position: relative;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cf-dot {
+  width: 4px;
+  height: 4px;
+  background: white;
+  border-radius: 50%;
+}
+.disc {
+  width: 80%;
+  height: 80%;
+  border-radius: 50%;
+  background-color: white;
+  transition: background-color 0.2s ease;
+}
+.disc.player_1 {
+  background-color: #007bff;
+}
+.disc.player_2 {
+  background-color: #ff4b4b;
+}
+.cf-ghost {
+  position: absolute;
+  top: 0;
+  height: calc(100% / 6);
+  width: calc(100% / 7);
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: left 0.1s ease;
+}
+.cf-ghost .disc {
+  width: 80%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  opacity: 0.9;
+  transition: background-color 0.2s ease;
+}
+.cf-ghost .disc.player_1 {
+  background-color: #007bff;
+}
+.cf-ghost .disc.player_2 {
+  background-color: #ff4b4b;
+}
