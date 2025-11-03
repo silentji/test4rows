@@ -2,20 +2,28 @@ import React, { useState, useEffect } from 'react';
 import './ConnectFour.css';
 
 type Player = 'player_1' | 'player_2';
-
 type Cell = null | Player;
 
 const ROWS = 6;
 const COLS = 7;
 
 export default function ConnectFour() {
-  const [board, setBoard] = useState<Cell[][]>(Array.from({ length: ROWS }, () => Array(COLS).fill(null)));
+  const [board, setBoard] = useState<Cell[][]>(
+    Array.from({ length: ROWS }, () => Array(COLS).fill(null))
+  );
   const [current, setCurrent] = useState<Player>('player_1');
   const [selectedCol, setSelectedCol] = useState(0);
   const [status, setStatus] = useState<'waiting' | 'pending' | 'win' | 'draw'>('waiting');
   const [winner, setWinner] = useState<Player | null>(null);
 
-  // Ghost disc movement
+  // Запуск игры
+  const startGame = () => {
+    setStatus('pending');
+    setBoard(Array.from({ length: ROWS }, () => Array(COLS).fill(null)));
+    setCurrent('player_1');
+    setWinner(null);
+  };
+
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const boardRect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - boardRect.left;
@@ -26,12 +34,11 @@ export default function ConnectFour() {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowLeft') setSelectedCol((c) => (c > 0 ? c - 1 : c));
     if (e.key === 'ArrowRight') setSelectedCol((c) => (c < COLS - 1 ? c + 1 : c));
-    if (e.key === 'Enter') dropDisc(selectedCol);
+    if (e.key === 'Enter' && status === 'pending') dropDisc(selectedCol);
   };
 
   const dropDisc = (col: number) => {
-    if (status === 'win' || status === 'draw') return;
-    setStatus('pending');
+    if (status !== 'pending') return;
     const newBoard = board.map((row) => [...row]);
     for (let r = ROWS - 1; r >= 0; r--) {
       if (!newBoard[r][col]) {
@@ -46,18 +53,18 @@ export default function ConnectFour() {
 
   const checkWin = (board: Cell[][], row: number, col: number, player: Player) => {
     const directions = [
-      [0, 1], [1, 0], [1, 1], [1, -1]
+      [0, 1],
+      [1, 0],
+      [1, 1],
+      [1, -1],
     ];
     for (let [dr, dc] of directions) {
       let count = 1;
-      let positions = [[row, col]];
-
       for (let dir of [-1, 1]) {
         let r = row + dr * dir;
         let c = col + dc * dir;
         while (r >= 0 && r < ROWS && c >= 0 && c < COLS && board[r][c] === player) {
           count++;
-          positions.push([r, c]);
           r += dr * dir;
           c += dc * dir;
         }
@@ -75,7 +82,7 @@ export default function ConnectFour() {
 
   const restartGame = () => {
     setBoard(Array.from({ length: ROWS }, () => Array(COLS).fill(null)));
-    setStatus('waiting');
+    setStatus('pending');
     setWinner(null);
     setCurrent('player_1');
   };
@@ -111,33 +118,39 @@ export default function ConnectFour() {
           <img alt="settings" src="/icons/settings.svg"/>
         </button>
       </div>
-      <div className="cf-playground">
-        <div className="cf-ghost-row">
-          {Array.from({ length: COLS }).map((_, cIdx) => (
-            <div key={cIdx} className="cf-ghost-cell" onMouseEnter={() => setSelectedCol(cIdx)}>
-              {status !== 'waiting' && selectedCol === cIdx && (
-                <div className={`disc ${current}`}></div>
-              )}
-            </div>
-          ))}
+
+      {status === 'waiting' ? (
+        <button className="cf-play-btn" onClick={startGame}>
+          Play
+        </button>
+      ) : (
+        <div className="cf-playground">
+          <div className="cf-ghost-row">
+            {Array.from({ length: COLS }).map((_, cIdx) => (
+              <div key={cIdx} className="cf-ghost-cell" onMouseEnter={() => setSelectedCol(cIdx)}>
+                {selectedCol === cIdx && <div className={`disc ${current}`}></div>}
+              </div>
+            ))}
+          </div>
+
+          <div
+            className="cf-board"
+            onMouseMove={handleMouseMove}
+            onClick={() => dropDisc(selectedCol)}
+          >
+            {board.map((row, rIdx) => (
+              <div key={rIdx} className="cf-row">
+                {row.map((cell, cIdx) => (
+                  <div key={cIdx} className="cf-cell">
+                    {cell && <div className={`disc ${cell}`}></div>}
+                    {!cell && <div className="cf-dot"></div>}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
-        <div
-          className="cf-board"
-          onMouseMove={handleMouseMove}
-          onClick={() => dropDisc(selectedCol)}
-        >
-          {board.map((row, rIdx) => (
-            <div key={rIdx} className="cf-row">
-              {row.map((cell, cIdx) => (
-                <div key={cIdx} className="cf-cell">
-                  {cell && <div className={`disc ${cell}`}></div>}
-                  {!cell && <div className="cf-dot"></div>}
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 }
