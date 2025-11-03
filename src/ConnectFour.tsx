@@ -21,6 +21,33 @@ export default function ConnectFour() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const saved = localStorage.getItem('connect_four_state');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed.board_state && parsed.board_state !== 'waiting') {
+          setBoard(
+            Array.from({ length: ROWS }, (_, r) =>
+              Array.from({ length: COLS }, (_, c) => {
+                if (parsed.player_1?.some(([pr, pc]: number[]) => pr === r && pc === c)) return 'player_1';
+                if (parsed.player_2?.some(([pr, pc]: number[]) => pr === r && pc === c)) return 'player_2';
+                return null;
+              })
+            )
+          );
+          setStatus(parsed.board_state);
+          if (parsed.winner) {
+            setWinner(parsed.winner);
+          }
+          setCurrent((parsed.player_1.length+parsed.player_2.length)%2 === 0 ? 'player_1' : 'player_2');
+        }
+      } catch (err) {
+        console.error('Failed to restore state:', err);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     if (containerRef.current) {
       containerRef.current.focus();
     }
