@@ -15,8 +15,8 @@ export default function ConnectFour() {
   const [selectedCol, setSelectedCol] = useState(0);
   const [status, setStatus] = useState<'waiting' | 'pending' | 'win' | 'draw'>('waiting');
   const [winner, setWinner] = useState<Player | null>(null);
+  const [fallingSet, setFallingSet] = useState<Record<string, true>>({});
 
-  // Запуск игры
   const startGame = () => {
     setStatus('pending');
     setBoard(Array.from({ length: ROWS }, () => Array(COLS).fill(null)));
@@ -44,8 +44,20 @@ export default function ConnectFour() {
       if (!newBoard[r][col]) {
         newBoard[r][col] = current;
         setBoard(newBoard);
+
+        const key = `${r}-${col}`;
+        setFallingSet((prev) => ({ ...prev, [key]: true }));
+
+        window.setTimeout(() => {
+          setFallingSet((prev) => {
+            const copy = { ...prev };
+            delete copy[key];
+            return copy;
+          });
+        }, 500);
+
         checkWin(newBoard, r, col, current);
-        setCurrent(current === 'player_1' ? 'player_2' : 'player_1');
+        setCurrent((cur) => (cur === 'player_1' ? 'player_2' : 'player_1'));
         return;
       }
     }
@@ -85,6 +97,7 @@ export default function ConnectFour() {
     setStatus('pending');
     setWinner(null);
     setCurrent('player_1');
+    setFallingSet({});
   };
 
   useEffect(() => {
@@ -140,12 +153,21 @@ export default function ConnectFour() {
           >
             {board.map((row, rIdx) => (
               <div key={rIdx} className="cf-row">
-                {row.map((cell, cIdx) => (
-                  <div key={cIdx} className="cf-cell">
-                    {cell && <div className={`disc ${cell}`}></div>}
-                    {!cell && <div className="cf-dot"></div>}
-                  </div>
-                ))}
+                {row.map((cell, cIdx) => {
+                  const key = `${rIdx}-${cIdx}`;
+                  const isFalling = Boolean(fallingSet[key]);
+                  return (
+                    <div key={cIdx} className="cf-cell">
+                      {cell && (
+                        <div
+                          id={`cell-${rIdx}-${cIdx}`}
+                          className={`disc ${cell} ${isFalling ? 'falling' : ''}`}
+                        />
+                      )}
+                      {!cell && <div className="cf-dot"></div>}
+                    </div>
+                  );
+                })}
               </div>
             ))}
           </div>
