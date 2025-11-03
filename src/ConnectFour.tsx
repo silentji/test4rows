@@ -16,12 +16,14 @@ export default function ConnectFour() {
   const [status, setStatus] = useState<'waiting' | 'pending' | 'win' | 'draw'>('waiting');
   const [winner, setWinner] = useState<Player | null>(null);
   const [fallingSet, setFallingSet] = useState<Record<string, true>>({});
+  const [showMenu, setShowMenu] = useState(false);
 
   const startGame = () => {
     setStatus('pending');
     setBoard(Array.from({ length: ROWS }, () => Array(COLS).fill(null)));
     setCurrent('player_1');
     setWinner(null);
+    setShowMenu(false);
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -32,13 +34,15 @@ export default function ConnectFour() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Esc') setShowMenu(!showMenu);
+    if (showMenu) return;
     if (e.key === 'ArrowLeft') setSelectedCol((c) => (c > 0 ? c - 1 : c));
     if (e.key === 'ArrowRight') setSelectedCol((c) => (c < COLS - 1 ? c + 1 : c));
     if (e.key === 'Enter' && status === 'pending') dropDisc(selectedCol);
   };
 
   const dropDisc = (col: number) => {
-    if (status !== 'pending') return;
+    if (status !== 'pending' || showMenu) return;
     const newBoard = board.map((row) => [...row]);
     for (let r = ROWS - 1; r >= 0; r--) {
       if (!newBoard[r][col]) {
@@ -47,14 +51,13 @@ export default function ConnectFour() {
 
         const key = `${r}-${col}`;
         setFallingSet((prev) => ({ ...prev, [key]: true }));
-
         window.setTimeout(() => {
           setFallingSet((prev) => {
             const copy = { ...prev };
             delete copy[key];
             return copy;
           });
-        }, 500);
+        }, 520);
 
         checkWin(newBoard, r, col, current);
         setCurrent((cur) => (cur === 'player_1' ? 'player_2' : 'player_1'));
@@ -98,6 +101,17 @@ export default function ConnectFour() {
     setWinner(null);
     setCurrent('player_1');
     setFallingSet({});
+    setShowMenu(false);
+  };
+
+  const exitGame = () => {
+    localStorage.removeItem('connect_four_state');
+    setBoard(Array.from({ length: ROWS }, () => Array(COLS).fill(null)));
+    setStatus('waiting');
+    setWinner(null);
+    setCurrent('player_1');
+    setFallingSet({});
+    setShowMenu(false);
   };
 
   useEffect(() => {
@@ -127,7 +141,7 @@ export default function ConnectFour() {
         <button className="cf-btn" onClick={restartGame}>
           <img alt="restart" src="/icons/restart.svg"/>
         </button>
-        <button className="cf-btn">
+        <button className="cf-btn" onClick={() => setShowMenu(true)}>
           <img alt="settings" src="/icons/settings.svg"/>
         </button>
       </div>
@@ -137,7 +151,7 @@ export default function ConnectFour() {
           Play
         </button>
       ) : (
-        <div className="cf-playground">
+        <div className={`cf-playground ${showMenu ? 'blurred' : ''}`}>
           <div className="cf-ghost-row">
             {Array.from({ length: COLS }).map((_, cIdx) => (
               <div key={cIdx} className="cf-ghost-cell" onMouseEnter={() => setSelectedCol(cIdx)}>
@@ -170,6 +184,19 @@ export default function ConnectFour() {
                 })}
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {showMenu && (
+        <div className="cf-menu-overlay">
+          <div className="cf-menu">
+            <button className="cf-menu-btn" onClick={() => setShowMenu(false)}>
+              Resume
+            </button>
+            <button className="cf-menu-btn" onClick={exitGame}>
+              Exit
+            </button>
           </div>
         </div>
       )}
