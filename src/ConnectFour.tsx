@@ -69,8 +69,9 @@ export default function ConnectFour() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (showMenu) return;
     if (status !== 'pending') return;
+    if (e.key === 'Escape') { setShowMenu(!showMenu); }
+    if (showMenu) return;
 
     if (e.key === 'ArrowLeft') {
       setSelectedCol((c) => (c > 0 ? c - 1 : c));
