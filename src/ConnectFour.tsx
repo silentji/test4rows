@@ -17,6 +17,7 @@ export default function ConnectFour() {
   const [winner, setWinner] = useState<{ who: Player; positions: [number, number][] } | null>(null);
   const [fallingSet, setFallingSet] = useState<Record<string, true>>({});
   const [showMenu, setShowMenu] = useState(false);
+  const [moves, setMoves] = useState<{ player: Player; pos: [number, number] }[]>([]);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -36,6 +37,13 @@ export default function ConnectFour() {
             )
           );
           setStatus(parsed.board_state);
+          if (parsed.player_1 || parsed.player_2) {
+            const restoredMoves = [
+              ...(parsed.player_1?.map(([r, c]: number[]) => ({ player: 'player_1', pos: [r, c] as [number, number] })) || []),
+              ...(parsed.player_2?.map(([r, c]: number[]) => ({ player: 'player_2', pos: [r, c] as [number, number] })) || []),
+            ];
+            setMoves(restoredMoves);
+          }
           if (parsed.winner) {
             setWinner(parsed.winner);
           }
@@ -93,13 +101,15 @@ export default function ConnectFour() {
 
         const key = `${r}-${col}`;
         setFallingSet((prev) => ({ ...prev, [key]: true }));
-        window.setTimeout(() => {
+        setTimeout(() => {
           setFallingSet((prev) => {
             const copy = { ...prev };
             delete copy[key];
             return copy;
           });
-        }, 520);
+        }, 500);
+
+        setMoves((prev) => [...prev, { player: current, pos: [r, col] }]);
 
         checkWin(newBoard, r, col, current);
         setCurrent((cur) => (cur === 'player_1' ? 'player_2' : 'player_1'));
@@ -117,7 +127,7 @@ export default function ConnectFour() {
     ];
 
     for (let [dr, dc] of directions) {
-      let positions: [[number, number]] = [[row, col]];
+      let positions: [number, number][] = [[row, col]];
 
       for (let dir of [-1, 1]) {
         let r = row + dr * dir;
@@ -142,37 +152,34 @@ export default function ConnectFour() {
   };
 
   const undoTurn = () => {
-    if (status !== 'pending') return;
+    if (status !== 'pending' || moves.length === 0) return;
 
-    const lastPlayer = current === 'player_1' ? 'player_2' : 'player_1';
+    const lastMove = moves[moves.length - 1];
+    const [r, c] = lastMove.pos;
 
-    const saved = localStorage.getItem('connect_four_state');
-    if (!saved) return;
+    const cellId = `cell-${r}-${c}`;
+    const discEl = document.getElementById(cellId);
 
-    const state = JSON.parse(saved);
+    if (discEl) {
+      discEl.classList.add('removing');
+      setTimeout(() => {
+        const newBoard = board.map((row) => [...row]);
+        newBoard[r][c] = null;
+        setBoard(newBoard);
 
-    const playerMoves: [number, number][] = state[lastPlayer];
-    if (!playerMoves || playerMoves.length === 0) return;
-
-    const lastMove = playerMoves[playerMoves.length - 1];
-    const [r, c] = lastMove;
-
-    const newBoard = board.map((row) => [...row]);
-    newBoard[r][c] = null;
-
-    setBoard(newBoard);
-    setCurrent(lastPlayer);
-    setWinner(null);
-    setStatus('pending');
-
-    const newPlayerMoves = playerMoves.slice(0, -1);
-    const newState = {
-      ...state,
-      [lastPlayer]: newPlayerMoves,
-    };
-    localStorage.setItem('connect_four_state', JSON.stringify(newState));
+        setMoves((prev) => prev.slice(0, -1));
+        setCurrent(lastMove.player);
+        setWinner(null);
+        setStatus('pending');
+      }, 100);
+    } else {
+      const newBoard = board.map((row) => [...row]);
+      newBoard[r][c] = null;
+      setBoard(newBoard);
+      setMoves((prev) => prev.slice(0, -1));
+      setCurrent(lastMove.player);
+    }
   };
-
 
   const restartGame = () => {
     if (status === 'waiting') return;
@@ -181,6 +188,15 @@ export default function ConnectFour() {
     setWinner(null);
     setCurrent('player_1');
     setFallingSet({});
+    setMoves([]);
+    localStorage.setItem(
+      'connect_four_state',
+      JSON.stringify({
+        player_1: [],
+        player_2: [],
+        board_state: 'pending',
+      })
+    );
     setShowMenu(false);
   };
 
@@ -191,22 +207,22 @@ export default function ConnectFour() {
     setWinner(null);
     setCurrent('player_1');
     setFallingSet({});
+    setMoves([]);
     setShowMenu(false);
   };
 
   useEffect(() => {
+    const player_1_moves = moves.filter((m) => m.player === 'player_1').map((m) => m.pos);
+    const player_2_moves = moves.filter((m) => m.player === 'player_2').map((m) => m.pos);
+
     const state = {
-      player_1: board
-        .flatMap((row, r) => row.map((cell, c) => (cell === 'player_1' ? [r, c] : null)))
-        .filter(Boolean),
-      player_2: board
-        .flatMap((row, r) => row.map((cell, c) => (cell === 'player_2' ? [r, c] : null)))
-        .filter(Boolean),
+      player_1: player_1_moves,
+      player_2: player_2_moves,
       board_state: status,
       ...(winner ? { winner } : {}),
     };
     localStorage.setItem('connect_four_state', JSON.stringify(state));
-  }, [board, status, winner]);
+  }, [moves, board, status, winner]);
 
   return (
     <div

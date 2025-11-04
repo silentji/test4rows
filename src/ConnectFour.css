@@ -236,6 +236,9 @@
 .falling {
   animation: fall 0.5s ease-out;
 }
+.removing {
+  animation: removeDisc 0.5s ease-out forwards;
+}
 
 @keyframes fall {
   0% { transform: translateY(-200%); opacity: 0.2; }
@@ -265,5 +268,20 @@
     opacity: 1;
     stroke-dasharray: 1000;
     stroke-dashoffset: 0;
+  }
+}
+
+@keyframes removeDisc {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(-50%);
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-120%);
+    opacity: 0;
   }
 }
