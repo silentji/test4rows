@@ -62,6 +62,7 @@ export default function ConnectFour() {
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (status !== 'pending') return;
     const boardRect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - boardRect.left;
     const col = Math.min(COLS - 1, Math.max(0, Math.floor((x / boardRect.width) * COLS)));
@@ -116,7 +117,7 @@ export default function ConnectFour() {
     ];
 
     for (let [dr, dc] of directions) {
-      let positions: [number, number][] = [[row, col]];
+      let positions: [[number, number]] = [[row, col]];
 
       for (let dir of [-1, 1]) {
         let r = row + dr * dir;
@@ -140,7 +141,41 @@ export default function ConnectFour() {
     }
   };
 
+  const undoTurn = () => {
+    if (status !== 'pending') return;
+
+    const lastPlayer = current === 'player_1' ? 'player_2' : 'player_1';
+
+    const saved = localStorage.getItem('connect_four_state');
+    if (!saved) return;
+
+    const state = JSON.parse(saved);
+
+    const playerMoves: [number, number][] = state[lastPlayer];
+    if (!playerMoves || playerMoves.length === 0) return;
+
+    const lastMove = playerMoves[playerMoves.length - 1];
+    const [r, c] = lastMove;
+
+    const newBoard = board.map((row) => [...row]);
+    newBoard[r][c] = null;
+
+    setBoard(newBoard);
+    setCurrent(lastPlayer);
+    setWinner(null);
+    setStatus('pending');
+
+    const newPlayerMoves = playerMoves.slice(0, -1);
+    const newState = {
+      ...state,
+      [lastPlayer]: newPlayerMoves,
+    };
+    localStorage.setItem('connect_four_state', JSON.stringify(newState));
+  };
+
+
   const restartGame = () => {
+    if (status === 'waiting') return;
     setBoard(Array.from({ length: ROWS }, () => Array(COLS).fill(null)));
     setStatus('pending');
     setWinner(null);
@@ -188,6 +223,9 @@ export default function ConnectFour() {
       </h1>
 
       <div className="cf-topbar">
+        <button className="cf-btn" onClick={undoTurn}>
+          <img alt="undo" src="/icons/undo.svg" />
+        </button>
         <button className="cf-btn" onClick={restartGame}>
           <img alt="restart" src="/icons/restart.svg" />
         </button>
@@ -238,13 +276,12 @@ export default function ConnectFour() {
               <svg className="cf-win-line">
                 {(() => {
                   const [start, end] = [
-                    winner.positions[0],
-                    winner.positions[winner.positions.length - 1],
+                    winner.positions.sort()[0],
+                    winner.positions.sort()[winner.positions.length - 1],
                   ];
                   const cellW = 100 / COLS;
                   const cellH = 100 / ROWS;
 
-                  // вычисляем координаты центра первой и последней фишки
                   const x1 = (start[1] + 0.5) * cellW;
                   const y1 = (start[0] + 0.5) * cellH;
                   const x2 = (end[1] + 0.5) * cellW;
