@@ -1,4 +1,3 @@
-import './App.css';
 import ConnectFour from './ConnectFour';
 
 function App() {
