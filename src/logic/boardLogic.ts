@@ -1,43 +1,47 @@
 import { useCFStore, ROWS, COLS } from '../store/store';
-import { checkWin } from './calcWinLogic';
-import { saveState, clearState } from './storageLogic';
+import { dropDiscPure } from './gameCore'; // чистая логика, возвращает новый GameState
+import { clearState, saveState } from './storageLogic';
 
 export const dropDisc = (col: number) => {
-  const {
+  const state = useCFStore.getState();
+
+  if (state.status !== 'pending' || state.showMenu) return;
+
+  const { board, moves, current } = state;
+  const inputState = {
     board,
+    moves,
+    status: state.status,
+    winner: state.winner,
     current,
-    status,
-    showMenu,
-    setBoard,
-    setFallingSet,
-    setMoves,
-    setCurrent,
-  } = useCFStore.getState();
+  };
+  const simulated = dropDiscPure(inputState as any, col);
 
-  if (status !== 'pending' || showMenu) return;
-  const newBoard = board.map((r) => [...r]);
+  if ((simulated.moves ?? []).length === (moves ?? []).length) return;
 
-  for (let r = ROWS - 1; r >= 0; r--) {
-    if (!newBoard[r][col]) {
-      newBoard[r][col] = current;
-      setBoard(newBoard);
+  const lastMove = simulated.moves[simulated.moves.length - 1];
+  const [r, c] = lastMove.pos;
+  const key = `${r}-${c}`;
 
-      const key = `${r}-${col}`;
-      setFallingSet((prev) => ({ ...prev, [key]: true }));
-      setTimeout(() => {
-        setFallingSet((prev) => {
-          const copy = { ...prev };
-          delete copy[key];
-          return copy;
-        });
-      }, 500);
-      setMoves((prev) => [...prev, { player: current, pos: [r, col] }]);
-      checkWin(newBoard, r, col, current);
-      setCurrent(current === 'player_1' ? 'player_2' : 'player_1');
-      saveState();
-      return;
-    }
-  }
+  useCFStore.setState({
+    board: simulated.board,
+    moves: simulated.moves,
+    current: simulated.current,
+    status: simulated.status,
+    winner: simulated.winner ?? null,
+  });
+
+  useCFStore.getState().setFallingSet((prev) => ({ ...(prev ?? {}), [key]: true }));
+
+  setTimeout(() => {
+    useCFStore.getState().setFallingSet((prev) => {
+      const copy = { ...(prev ?? {}) };
+      delete copy[key];
+      return copy;
+    });
+  }, 500);
+
+  saveState();
 };
 
 export const undoTurn = () => {
